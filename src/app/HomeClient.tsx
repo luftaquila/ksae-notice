@@ -114,6 +114,7 @@ export default function HomeClient({ initialPosts }: { initialPosts: { posts: Po
 
   return (
     <div className="max-w-6xl mx-auto px-4 pt-4 pb-8">
+      <h1 className="sr-only">KSAE 공지봇</h1>
       {/* Stats banner */}
       <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-800 p-4 mb-2 sm:hidden">
         <div className="mb-3">
