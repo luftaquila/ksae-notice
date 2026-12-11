@@ -8,6 +8,8 @@ import { disableAlert, disableAllAlerts, enableAlert, enableAllAlerts } from '@/
 import { endOfYear, renewalTargetYear } from '@/lib/subscription/period';
 import { getRenewalOpenMonth } from '@/lib/subscription/capacity';
 import { recordAdminAction, seatSources } from '@/lib/admin/actions';
+import { FAILING_STREAK, failingStreaks } from '@/lib/admin/emails';
+import { renewalStatuses } from '@/lib/admin/renewal';
 
 export async function GET() {
   if (!(await requireAdmin())) {
@@ -52,6 +54,8 @@ export async function GET() {
   const skippedCountMap = new Map(skippedCounts.map((e) => [e.userId, e.count]));
   const failedCountMap = new Map(failedCounts.map((e) => [e.userId, e.count]));
   const sources = seatSources(db);
+  const streaks = failingStreaks(db);
+  const renewal = renewalStatuses(db);
 
   const result = allUsers.map((user) => ({
     id: user.id,
@@ -68,6 +72,10 @@ export async function GET() {
     emailsFailed: failedCountMap.get(user.id) || 0,
     queued: queuedUsers.has(user.id),
     seatSource: sources.get(user.id) ?? null,
+    // 마지막으로 받은 뒤 FAILING_STREAK 통 넘게 잇달아 실패 — 주소를 확인할 사람.
+    failing: (streaks.get(user.id) ?? 0) >= FAILING_STREAK,
+    // 올해 갱신 시즌에서의 자리 (pending·renewed·new). 해당 없으면 null.
+    renewal: renewal.get(user.id) ?? null,
   }));
 
   result.sort((a, b) => {

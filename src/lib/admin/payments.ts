@@ -124,7 +124,8 @@ export function refundEligibility(db: Db, order: Pick<PaymentRow, 'userId' | 'ap
   if (!order.approvedAt) {
     return { approvedAt: null, daysSinceApproval: null, mailsSince: 0, withinWindow: false, eligible: false };
   }
-  const approved = new Date(order.approvedAt);
+  // approvedAt 은 toISOString() 형식으로 저장된다. 존 표시가 없는 값이 들어와도 UTC 로 읽는다.
+  const approved = new Date(/Z$|[+-]\d\d:?\d\d$/.test(order.approvedAt) ? order.approvedAt : `${order.approvedAt.replace(' ', 'T')}Z`);
   const elapsed = now.getTime() - approved.getTime();
   const withinWindow = elapsed <= REFUND_WINDOW_DAYS * 86_400_000;
   // sent_at 은 datetime('now') 형식(UTC, 공백 구분)이다. 같은 형식으로 맞춰 비교한다.

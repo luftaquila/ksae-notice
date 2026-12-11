@@ -110,3 +110,10 @@ it('stores email log times in the datetime(now) format', () => {
   const row = db.get<{ sentAt: string }>(sql`select sent_at as sentAt from email_logs`);
   expect(row.sentAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
 });
+
+it('reads an approval time stored without a zone as UTC', () => {
+  const userId = seedUser(db);
+  const now = new Date('2026-12-11T03:00:00.000Z');
+  const result = refundEligibility(db, { userId, approvedAt: '2026-12-04 03:00:00' }, now);
+  expect(result).toMatchObject({ daysSinceApproval: 7, withinWindow: true });
+});

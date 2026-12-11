@@ -30,21 +30,30 @@ export type RenewalSeason = {
   skippedDays: { at: string; code: string; recipients: number }[];
 };
 
-export function renewalSeason(db: Db, now: Date = new Date()): RenewalSeason {
+// 올해 갱신 시즌에서 한 사람의 자리.
+//   pending — 올해 끝나는 좌석을 들고 있고 내년 것은 아직 없음
+//   renewed — 내년 좌석이 있고, 올해 좌석에서 넘어옴 (올해 구독 결제가 있거나, 내년 결제·관리자
+//             부여 직전의 만료일이 올해였음)
+//   new     — 내년 좌석이 있지만 올해 좌석은 없었음
+export type RenewalStatus = 'pending' | 'renewed' | 'new';
+
+export function renewalStatuses(db: Db, now: Date = new Date()): Map<number, RenewalStatus> {
   const year = kstYear(now);
   const thisYear = `${year}-`;
   const nextYearStart = `${year + 1}-01-01`;
   const yearAfterStart = `${year + 2}-01-01`;
+  const result = new Map<number, RenewalStatus>();
 
   const pending = db
-    .select({ n: sql<number>`count(*)` })
+    .select({ id: users.id })
     .from(users)
     .where(and(
       isNull(users.deletedAt),
       gte(users.subscriptionExpiresAt, now.toISOString()),
       lt(users.subscriptionExpiresAt, nextYearStart),
     ))
-    .get()!.n;
+    .all();
+  for (const u of pending) result.set(u.id, 'pending');
 
   const nextYearHolders = db
     .select({ id: users.id })
@@ -56,42 +65,41 @@ export function renewalSeason(db: Db, now: Date = new Date()): RenewalSeason {
     ))
     .all()
     .map((u) => u.id);
+  if (nextYearHolders.length === 0) return result;
 
-  // 올해 좌석이 있던 사람: 올해 구독 결제(완료)가 있거나, 관리자 부여·결제 전 만료일이 올해였던 사람.
-  let renewed = 0;
-  if (nextYearHolders.length > 0) {
-    const paidThisYear = new Set(
-      db.select({ userId: payments.userId })
-        .from(payments)
-        .where(and(eq(payments.status, 'paid'), eq(payments.targetYear, year), inArray(payments.userId, nextYearHolders)))
-        .all()
-        .map((r) => r.userId),
-    );
-    const extendedFromThisYear = new Set(
-      db.select({ userId: adminActions.userId })
-        .from(adminActions)
-        .where(and(
-          eq(adminActions.action, 'grant_year'),
-          sql`${adminActions.beforeExpiresAt} like ${`${thisYear}%`}`,
-          inArray(adminActions.userId, nextYearHolders),
-        ))
-        .all()
-        .map((r) => r.userId),
-    );
-    const paidFromThisYear = new Set(
-      db.select({ userId: payments.userId })
-        .from(payments)
-        .where(and(
-          eq(payments.status, 'paid'),
-          eq(payments.targetYear, year + 1),
-          sql`${payments.grantedFrom} like ${`${thisYear}%`}`,
-          inArray(payments.userId, nextYearHolders),
-        ))
-        .all()
-        .map((r) => r.userId),
-    );
-    renewed = nextYearHolders.filter((id) => paidThisYear.has(id) || extendedFromThisYear.has(id) || paidFromThisYear.has(id)).length;
-  }
+  const paidThisYear = db.select({ userId: payments.userId })
+    .from(payments)
+    .where(and(eq(payments.status, 'paid'), eq(payments.targetYear, year), inArray(payments.userId, nextYearHolders)))
+    .all();
+  const extendedFromThisYear = db.select({ userId: adminActions.userId })
+    .from(adminActions)
+    .where(and(
+      eq(adminActions.action, 'grant_year'),
+      sql`${adminActions.beforeExpiresAt} like ${`${thisYear}%`}`,
+      inArray(adminActions.userId, nextYearHolders),
+    ))
+    .all();
+  const paidFromThisYear = db.select({ userId: payments.userId })
+    .from(payments)
+    .where(and(
+      eq(payments.status, 'paid'),
+      eq(payments.targetYear, year + 1),
+      sql`${payments.grantedFrom} like ${`${thisYear}%`}`,
+      inArray(payments.userId, nextYearHolders),
+    ))
+    .all();
+  const carried = new Set([...paidThisYear, ...extendedFromThisYear, ...paidFromThisYear].map((r) => r.userId));
+  for (const id of nextYearHolders) result.set(id, carried.has(id) ? 'renewed' : 'new');
+  return result;
+}
+
+export function renewalSeason(db: Db, now: Date = new Date()): RenewalSeason {
+  const year = kstYear(now);
+  const nextYearStart = `${year + 1}-01-01`;
+  const statuses = [...renewalStatuses(db, now).values()];
+  const pending = statuses.filter((s) => s === 'pending').length;
+  const renewed = statuses.filter((s) => s === 'renewed').length;
+  const newForNextYear = statuses.filter((s) => s === 'new').length;
 
   // 안내는 09:00 KST(= 00:00 UTC)에 나가므로 sent_at 의 UTC 날짜가 곧 KST 날짜다.
   const windows = REMINDER_WINDOWS.map((w) => {
@@ -119,5 +127,5 @@ export function renewalSeason(db: Db, now: Date = new Date()): RenewalSeason {
     .orderBy(opsEvents.createdAt)
     .all();
 
-  return { year, pending, renewed, newForNextYear: nextYearHolders.length - renewed, windows, skippedDays };
+  return { year, pending, renewed, newForNextYear, windows, skippedDays };
 }

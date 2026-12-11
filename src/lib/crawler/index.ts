@@ -6,7 +6,7 @@ import { BOARDS, type BoardType } from '../constants';
 import { parseBoardPage, type ParsedPost } from './parser';
 import { notifyNewPosts } from '../email/sender';
 import { emitCrawlFinished } from './events';
-import { crawlErrorCode, STALE_CRAWL_ERROR } from './health';
+import { crawlErrorCode, STALE_CRAWL_ERROR } from './errors';
 
 type UpsertResult =
   | { type: 'new'; id: number }

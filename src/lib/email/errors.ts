@@ -55,17 +55,19 @@ export function emailErrorLabel(code: EmailErrorCode): string {
   return LABELS[code];
 }
 
-// 화면에 붙일 한 줄 설명. Brevo 응답 JSON 의 message 가 있으면 그것만, 없으면 원문을 줄여서.
+// 화면에 붙일 한 줄 설명. Brevo 응답 JSON 이면 message(없으면 code)만, 아니면 원문을 줄여서.
+// "Brevo API error 400:" 같은 머리는 떼어 낸다 — 이름표(label)가 이미 말한다.
 export function emailErrorDetail(raw: string | null | undefined, max = 120): string {
-  const text = (raw ?? '').trim();
+  const text = (raw ?? '').trim().replace(/^Brevo (?:account )?API error \d{3}:?\s*/, '');
   if (!text) return '';
-  const json = text.indexOf('{');
-  if (json >= 0) {
+  if (text.startsWith('{')) {
     try {
-      const parsed = JSON.parse(text.slice(json)) as { message?: unknown };
+      const parsed = JSON.parse(text) as { message?: unknown; code?: unknown };
       if (typeof parsed.message === 'string' && parsed.message.trim()) return clip(parsed.message.trim(), max);
+      if (typeof parsed.code === 'string' && parsed.code.trim()) return clip(parsed.code.trim(), max);
+      return '';
     } catch {
-      // 원문이 JSON 이 아니면 아래에서 줄여 쓴다.
+      // JSON 이 잘려 있으면 아래에서 원문을 줄여 쓴다.
     }
   }
   return clip(text, max);
@@ -73,7 +75,10 @@ export function emailErrorDetail(raw: string | null | undefined, max = 120): str
 
 export function describeEmailError(raw: string | null | undefined): { code: EmailErrorCode; label: string; detail: string } {
   const code = emailErrorCode(raw);
-  return { code, label: LABELS[code], detail: emailErrorDetail(raw) };
+  // 하루 한도·설정 누락은 원문("Daily per-user limit reached: 2", "BREVO_API_KEY is not set")이
+  // 이름표와 같은 말이라 덧붙이지 않는다.
+  const silent = code === 'daily_limit' || code === 'no_key' || code === 'no_sender';
+  return { code, label: LABELS[code], detail: silent ? '' : emailErrorDetail(raw) };
 }
 
 // DB 에 남기기 전에 주소처럼 생긴 것을 지운다. Brevo 오류 문구가 받는 주소를 되풀이할 수 있다.

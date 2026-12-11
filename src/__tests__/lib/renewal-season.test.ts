@@ -19,7 +19,7 @@ vi.mock('@/lib/email/brevo', () => ({
 }));
 
 const { checkAndSendRenewalReminders } = await import('@/lib/subscription/renewal');
-const { renewalSeason } = await import('@/lib/admin/renewal');
+const { renewalSeason, renewalStatuses } = await import('@/lib/admin/renewal');
 
 const END_2026 = '2026-12-31T23:59:59.000Z';
 const END_2027 = '2027-12-31T23:59:59.000Z';
@@ -52,6 +52,10 @@ describe('renewalSeason', () => {
     seedPayment(db, { userId: newcomer, targetYear: 2027, status: 'paid', grantedFrom: null, grantedTo: END_2027 });
 
     expect(renewalSeason(db, now)).toMatchObject({ year: 2026, pending: 2, renewed: 2, newForNextYear: 1 });
+    // 유저 탭의 갱신 필터가 같은 판정을 쓴다
+    const statuses = renewalStatuses(db, now);
+    expect([statuses.get(paid), statuses.get(granted), statuses.get(newcomer)]).toEqual(['renewed', 'renewed', 'new']);
+    expect(statuses.size).toBe(5);
   });
 
   it('reports reminder results per window and the days skipped', () => {
