@@ -7,7 +7,7 @@ import { DEFAULT_RENEWAL_OPEN_MONTH, canPurchase, renewalPrompt, renewalTargetYe
 import { alertSummary, subscriptionState, type SubscriptionStateKey } from '@/lib/subscription/status';
 import { formatCalendarDate, formatLocalDateTime } from '@/lib/format';
 import ToggleSwitch from '@/components/ToggleSwitch';
-import { BUTTON_GHOST, BUTTON_PRIMARY, Skeleton, Spinner } from '@/components/ui';
+import { BUTTON_GHOST, BUTTON_PRIMARY, Badge, Skeleton, Spinner, type BadgeTone } from '@/components/ui';
 
 interface AlertPreference {
   id: number;
@@ -40,6 +40,16 @@ const PAYMENT_STATUS: Record<string, string> = {
   failed: '결제 실패',
   cancelled: '결제 취소',
   expired: '미완료',
+};
+
+// 결제 상태 라벨의 색. 상태를 말할 때만 색을 쓴다 — 완료는 초록, 진행 중은 주황, 실패는 빨강,
+// 취소·미완료는 회색.
+const PAYMENT_TONE: Record<string, BadgeTone> = {
+  paid: 'green',
+  pending: 'amber',
+  failed: 'red',
+  cancelled: 'gray',
+  expired: 'gray',
 };
 
 // 구독 배지의 옷. 판정은 lib/subscription/status 가 하고 여기는 색만 고른다 —
@@ -291,7 +301,7 @@ export default function DashboardPage() {
     case 'active':
       headline = `${expiryLabel}까지 이용 중`;
       detail = inRenewalWindow
-        ? `12월 31일에 만료됩니다. 지금 갱신하면 ${targetYear}년 말까지 이어집니다.`
+        ? `지금 갱신하면 ${targetYear}년 말까지 이어집니다.`
         : coveredThroughNextYear
           ? '내년까지 구독되어 있습니다.'
           : `갱신은 ${renewalOpenMonth}월부터 가능합니다.`;
@@ -395,18 +405,11 @@ export default function DashboardPage() {
           <SectionTitle>구독</SectionTitle>
         </div>
         <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5">
-          <div className="flex items-center justify-between gap-3">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${style.badge}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} aria-hidden="true" />
-              {state.label}
-            </span>
-            {expiryLabel && (
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                {state.key === 'active' ? '만료일' : '만료됨'}{' '}
-                <span className="font-medium text-gray-700 dark:text-gray-300">{expiryLabel}</span>
-              </span>
-            )}
-          </div>
+          {/* 만료일은 아래 제목(이용 중)이나 설명(만료됨)에 한 번만 나온다. */}
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${style.badge}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} aria-hidden="true" />
+            {state.label}
+          </span>
           <h3 className="mt-3 text-lg font-bold text-gray-900 dark:text-gray-100">{headline}</h3>
           <p className="mt-1 text-sm leading-relaxed text-gray-500 dark:text-gray-400">{detail}</p>
           {cta && <div className="mt-4">{cta}</div>}
@@ -470,8 +473,6 @@ export default function DashboardPage() {
                       <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                         {formatLocalDateTime(payment.approvedAt || payment.cancelledAt || payment.createdAt)}
                         {' · '}
-                        {PAYMENT_STATUS[payment.status] || payment.status}
-                        {' · '}
                         <button
                           type="button"
                           onClick={() => setExpandedOrder(expanded ? null : payment.orderId)}
@@ -484,16 +485,17 @@ export default function DashboardPage() {
                         <div className="text-xs text-red-500 dark:text-red-400 mt-0.5">{payment.failReason}</div>
                       )}
                     </div>
-                    <div
-                      className={`text-sm font-semibold shrink-0 ${
-                        payment.status === 'paid'
-                          ? 'text-gray-900 dark:text-gray-100'
-                          : payment.status === 'pending'
-                            ? 'text-gray-500 dark:text-gray-400'
-                            : 'text-gray-400 dark:text-gray-500 line-through'
-                      }`}
-                    >
-                      {payment.amount.toLocaleString('ko-KR')}원
+                    <div className="shrink-0 flex flex-col items-end gap-1">
+                      <span
+                        className={`text-sm font-semibold ${
+                          payment.status === 'paid' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'
+                        }`}
+                      >
+                        {payment.amount.toLocaleString('ko-KR')}원
+                      </span>
+                      <Badge tone={PAYMENT_TONE[payment.status] ?? 'gray'}>
+                        {PAYMENT_STATUS[payment.status] || payment.status}
+                      </Badge>
                     </div>
                   </div>
                   {expanded && (
