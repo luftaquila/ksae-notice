@@ -4,6 +4,13 @@ import { requireAdmin } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { users, emailLogs, emailQueue, crawlLogs, posts } from '@/lib/db/schema';
 import { getSeatBreakdown } from '@/lib/subscription/capacity';
+import { getCrawlHealth } from '@/lib/crawler/health';
+import { renewalSeason } from '@/lib/admin/renewal';
+import { listSendLog } from '@/lib/admin/emails';
+
+// 실패는 글마다 행이 남는다(lib/email/sender 의 deliver). 실패 수는 메일 한 통 단위로 센다 —
+// 한 통 = batchId 하나, batchId 가 없는 행은 행 하나.
+const FAILED_MAILS = sql<number>`count(distinct coalesce(${emailLogs.batchId}, 'id:' || ${emailLogs.id}))`;
 
 export async function GET() {
   if (!(await requireAdmin())) {
@@ -30,7 +37,7 @@ export async function GET() {
     .get();
 
   const totalEmailsFailed = db
-    .select({ count: sql<number>`count(*)` })
+    .select({ count: FAILED_MAILS })
     .from(emailLogs)
     .where(eq(emailLogs.status, 'failed'))
     .get();
@@ -56,7 +63,7 @@ export async function GET() {
 
   // 오늘 실패가 있는지가 관리자가 첫 화면에서 봐야 할 신호다. 누적은 계속 늘기만 한다.
   const todayFailed = db
-    .select({ count: sql<number>`count(*)` })
+    .select({ count: FAILED_MAILS })
     .from(emailLogs)
     .where(and(gte(emailLogs.sentAt, today), eq(emailLogs.status, 'failed')))
     .get();
@@ -87,21 +94,17 @@ export async function GET() {
     .limit(10)
     .all();
 
-  // Recent failed emails with user email
-  const recentFailed = db
-    .select({
-      id: emailLogs.id,
-      userId: emailLogs.userId,
-      email: users.email,
-      error: emailLogs.error,
-      sentAt: emailLogs.sentAt,
-    })
-    .from(emailLogs)
-    .innerJoin(users, eq(emailLogs.userId, users.id))
-    .where(eq(emailLogs.status, 'failed'))
-    .orderBy(desc(emailLogs.sentAt))
-    .limit(20)
-    .all();
+  // 최근 실패한 메일 (한 통에 한 줄). 오류는 Brevo 원문 JSON 대신 짧은 이름과 한 줄 설명.
+  const recentFailed = listSendLog(db, { status: 'failed', limit: 20 }).rows.map((r) => ({
+    id: r.id,
+    userId: r.userId,
+    email: r.email ?? '',
+    type: r.type,
+    posts: r.posts,
+    error: r.errorDetail,
+    errorLabel: r.errorLabel,
+    sentAt: r.sentAt,
+  }));
 
   const breakdown = getSeatBreakdown();
 
@@ -124,5 +127,7 @@ export async function GET() {
       recentFailed,
     },
     recentCrawls,
+    crawlHealth: getCrawlHealth(db),
+    renewal: renewalSeason(db),
   });
 }

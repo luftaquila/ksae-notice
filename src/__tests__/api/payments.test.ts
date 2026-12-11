@@ -830,7 +830,7 @@ describe('admin payments', () => {
     const userId = seedUser(db, { googleId: 'g1', email: 'a@test.com' });
     mockSessionValue = { user: { id: userId, email: 'a@test.com', isAdmin: false } };
 
-    expect((await adminListRoute()).status).toBe(403);
+    expect((await adminListRoute(new NextRequest('http://localhost/api/admin/payments'))).status).toBe(403);
     expect((await adminCancelRoute(adminCancelReq({ orderId: 'x' }))).status).toBe(403);
   });
 

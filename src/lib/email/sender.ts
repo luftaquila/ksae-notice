@@ -7,6 +7,7 @@ import { getSetting, holdsSeat } from '../subscription/capacity';
 import { sendEmail, getRemainingCredits } from './brevo';
 import { parseBrevoReserve } from './limits';
 import { emailErrorCode, scrubAddresses } from './errors';
+import { BACKLOG_TYPE, LIVE_TYPE } from './log-types';
 import { newPostNotification } from './templates';
 
 export interface NewPost {
@@ -23,8 +24,8 @@ export interface NewPost {
 
 // 메일 로그의 type. 유저별 일일 상한은 그날의 실시간 알림(LIVE)만 센다 — 다음 날로 넘겨
 // 보낸 알림(BACKLOG)은 어제 몫이라, 오늘 몫을 차지하면 오늘 새 글이 생략돼 영영 사라진다.
-const LIVE = 'notification';
-const BACKLOG = 'notification_backlog';
+const LIVE = LIVE_TYPE;
+const BACKLOG = BACKLOG_TYPE;
 
 // 큐 행을 몇 번 실패할 때까지 다시 보내 볼지. 넘으면 버린다 — 주소가 잘못된 사람
 // 하나가 큐 맨 앞에서 영영 다른 사람을 막지 않도록.
