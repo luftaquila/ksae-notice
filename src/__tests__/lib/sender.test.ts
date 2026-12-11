@@ -370,6 +370,69 @@ describe('flushEmailQueue', () => {
     expect(queueRows()).toHaveLength(0);
   });
 
+  // 실시간 알림이 보내다 실패하면 예전에는 그대로 사라졌다. 이제 큐에 attempts 1 로 들어가
+  // 같은 날 다음 큐 처리에서 다시 나간다.
+  it('queues a failed live notification and retries it at the next flush the same day', async () => {
+    const [broken, fine] = subscribers(2);
+    failFor.add('a0@test.com');
+
+    await notifyNewPosts([post(1), post(2)]);
+
+    expect(sent.map((s) => s.to)).toEqual(['a1@test.com']);
+    expect(queueRows().map((r) => [r.userId, r.attempts])).toEqual([[broken, 1]]);
+    // 실패도 글마다 남는다 — 글별 도달 집계가 실패를 셀 수 있게.
+    expect(logs('failed').map((l) => [l.userId, l.postId])).toEqual([[broken, 1], [broken, 2]]);
+    expect(logs('sent').every((l) => l.userId === fine)).toBe(true);
+
+    failFor.clear();
+    expect(await flushEmailQueue()).toBe(1);
+    expect(sent.map((s) => s.to)).toEqual(['a1@test.com', 'a0@test.com']);
+    expect(queueRows()).toHaveLength(0);
+  });
+
+  it('gives a failed live notification the remaining attempts, then drops it', async () => {
+    subscribers(1);
+    failFor.add('a0@test.com');
+
+    await notifyNewPosts([post(1)]);
+    for (let i = 1; i < MAX_QUEUE_ATTEMPTS; i++) await flushEmailQueue();
+
+    expect(queueRows()).toHaveLength(0);
+    expect(logs('failed')).toHaveLength(MAX_QUEUE_ATTEMPTS);
+  });
+
+  it('writes user ids, not addresses, to the server log', async () => {
+    subscribers(2);
+    failFor.add('a0@test.com');
+    const lines: string[] = [];
+    const capture = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+    const spies = [
+      vi.spyOn(console, 'log').mockImplementation(capture),
+      vi.spyOn(console, 'warn').mockImplementation(capture),
+      vi.spyOn(console, 'error').mockImplementation(capture),
+    ];
+    try {
+      setSetting('maxEmailsPerUserPerDay', '2');
+      await notifyNewPosts([post(1)]);
+      await notifyNewPosts([post(2)]);
+      await notifyNewPosts([post(3)]);
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.some((l) => l.includes('@'))).toBe(false);
+  });
+
+  it('keeps the per-user daily limit when the stored value is not a number', async () => {
+    subscribers(1);
+    setSetting('maxEmailsPerUserPerDay', 'abc');
+
+    for (let i = 1; i <= 4; i++) await notifyNewPosts([post(i)]);
+
+    expect(sent).toHaveLength(2);
+  });
+
   it('drops a malformed row and still sends today\'s posts', async () => {
     const [userId] = subscribers(1);
     db.insert(emailQueue).values([

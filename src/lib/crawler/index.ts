@@ -6,6 +6,7 @@ import { BOARDS, type BoardType } from '../constants';
 import { parseBoardPage, type ParsedPost } from './parser';
 import { notifyNewPosts } from '../email/sender';
 import { emitCrawlFinished } from './events';
+import { crawlErrorCode, STALE_CRAWL_ERROR } from './errors';
 
 type UpsertResult =
   | { type: 'new'; id: number }
@@ -23,9 +24,9 @@ function startCrawlLog(db: ReturnType<typeof getDb>, boardType: string) {
   }).run().lastInsertRowid;
 }
 
-function finishCrawlLog(db: ReturnType<typeof getDb>, logId: bigint | number, status: 'completed' | 'failed', newPostsCount = 0) {
+function finishCrawlLog(db: ReturnType<typeof getDb>, logId: bigint | number, status: 'completed' | 'failed', newPostsCount = 0, error: string | null = null) {
   db.update(crawlLogs)
-    .set({ finishedAt: new Date().toISOString(), newPostsCount, status })
+    .set({ finishedAt: new Date().toISOString(), newPostsCount, status, error })
     .where(eq(crawlLogs.id, Number(logId)))
     .run();
 }
@@ -89,7 +90,7 @@ export function cleanupStaleCrawlLogs(): void {
   const db = getDb();
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   db.update(crawlLogs)
-    .set({ status: 'failed', finishedAt: new Date().toISOString() })
+    .set({ status: 'failed', finishedAt: new Date().toISOString(), error: STALE_CRAWL_ERROR })
     .where(and(eq(crawlLogs.status, 'running'), sql`${crawlLogs.startedAt} < ${tenMinutesAgo}`))
     .run();
 }
@@ -150,7 +151,7 @@ export async function crawlAll(boardTypes: readonly BoardType[] = BOARDS.map((b)
       finishCrawlLog(db, logId, 'completed', newCount);
       console.log(`[Crawler] Full crawl for ${board.type}: ${newCount} posts inserted (${page - 1} pages)`);
     } catch (error) {
-      finishCrawlLog(db, logId, 'failed');
+      finishCrawlLog(db, logId, 'failed', 0, crawlErrorCode(error));
       console.error(`[Crawler] Full crawl failed for ${board.type}:`, error);
     }
   }
@@ -196,7 +197,7 @@ export async function crawlLatest(): Promise<ParsedPost[]> {
         console.log(`[Crawler] Incremental crawl for ${board.type}: ${newCount} new posts`);
       }
     } catch (error) {
-      finishCrawlLog(db, logId, 'failed');
+      finishCrawlLog(db, logId, 'failed', 0, crawlErrorCode(error));
       console.error(`[Crawler] Incremental crawl failed for ${board.type}:`, error);
     }
   }

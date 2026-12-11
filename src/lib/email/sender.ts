@@ -6,6 +6,8 @@ import { NOTICE_CATEGORY_CODES, ALERT_CATEGORIES, type BoardType } from '../cons
 import { getSetting, holdsSeat } from '../subscription/capacity';
 import { sendEmail, getRemainingCredits } from './brevo';
 import { parseBrevoReserve } from './limits';
+import { emailErrorCode, scrubAddresses } from './errors';
+import { BACKLOG_TYPE, LIVE_TYPE } from './log-types';
 import { newPostNotification } from './templates';
 
 export interface NewPost {
@@ -22,8 +24,8 @@ export interface NewPost {
 
 // 메일 로그의 type. 유저별 일일 상한은 그날의 실시간 알림(LIVE)만 센다 — 다음 날로 넘겨
 // 보낸 알림(BACKLOG)은 어제 몫이라, 오늘 몫을 차지하면 오늘 새 글이 생략돼 영영 사라진다.
-const LIVE = 'notification';
-const BACKLOG = 'notification_backlog';
+const LIVE = LIVE_TYPE;
+const BACKLOG = BACKLOG_TYPE;
 
 // 큐 행을 몇 번 실패할 때까지 다시 보내 볼지. 넘으면 버린다 — 주소가 잘못된 사람
 // 하나가 큐 맨 앞에서 영영 다른 사람을 막지 않도록.
@@ -46,8 +48,13 @@ const SITE_URL = process.env.SITE_URL || 'http://localhost:3000';
 
 type Db = ReturnType<typeof getDb>;
 
+export const DEFAULT_MAX_EMAILS_PER_USER_PER_DAY = 2;
+
+// 숫자가 아닌 값이 들어 있으면 NaN 이 되고, NaN 과의 비교는 언제나 거짓이라 상한이 사라진다.
+// 설정 API 가 이제 그런 값을 받지 않지만, 이미 저장된 값에도 기본값으로 접는다.
 function getMaxEmailsPerUserPerDay(db: Db): number {
-  return parseInt(getSetting('maxEmailsPerUserPerDay', db) || '2', 10);
+  const parsed = parseInt(getSetting('maxEmailsPerUserPerDay', db) || '', 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : DEFAULT_MAX_EMAILS_PER_USER_PER_DAY;
 }
 
 function getBrevoReserve(db: Db): number {
@@ -97,8 +104,10 @@ export function resetCreditLedger(): void {
   ledger = null;
 }
 
-// 한 사람에게 한 통. 결과는 글마다 남기고 같은 batchId 가 그 한 통을 가리킨다.
+// 한 사람에게 한 통. 결과는 성공이든 실패든 글마다 남기고 같은 batchId 가 그 한 통을 가리킨다 —
+// 글별 도달 집계(관리자 발송 탭)가 실패한 글도 셀 수 있어야 한다.
 // 보냈으면 true. 실패해도 잔량 기억에는 한 통으로 센다 — 실패가 한도를 먹었는지 알 수 없다.
+// 서버 로그에는 받는 사람의 주소 대신 userId 와 실패 코드만 남긴다.
 async function deliver(
   db: Db,
   batchId: string,
@@ -137,12 +146,14 @@ async function deliver(
       db.insert(emailLogs).values({ userId, postId: post.id, batchId, type, status: 'sent' }).run();
     }
 
-    console.log(`[Email] Notification sent to ${to.email} (${posts.length} posts${type === BACKLOG ? ', queued' : ''})`);
+    console.log(`[Email] Notification sent to user ${userId} (${posts.length} posts${type === BACKLOG ? ', queued' : ''})`);
     return true;
   } catch (error) {
-    const errMsg = error instanceof Error ? error.message : String(error);
-    db.insert(emailLogs).values({ userId, batchId, type, status: 'failed', error: errMsg }).run();
-    console.error(`[Email] Failed to send to ${to.email}:`, errMsg);
+    const errMsg = scrubAddresses(error instanceof Error ? error.message : String(error));
+    for (const post of posts) {
+      db.insert(emailLogs).values({ userId, postId: post.id, batchId, type, status: 'failed', error: errMsg }).run();
+    }
+    console.error(`[Email] Failed to send to user ${userId}: ${emailErrorCode(errMsg)}`);
     return false;
   }
 }
@@ -185,13 +196,17 @@ function mergeQueuedPosts(rows: { posts: string }[]): NewPost[] {
 // 잔량과 무관하게 버리고, 꺼 둔 카테고리의 글과 (수정 알림을 껐으면) 수정 글은 뺀다.
 // 실패하면 행을 남겨 다음 회차에 다시 보내고, 이번 회차는 거기서 멈춘다 — 한도·장애처럼
 // 모두에게 걸리는 원인일 수 있다. MAX_QUEUE_ATTEMPTS 번 실패한 행은 버린다.
+//
+// 한 번이라도 실패한 행(attempts > 0)은 날짜를 기다리지 않는다. 실시간 알림이 보내다 실패하면
+// attempts 1 로 큐에 들어오는데(notifyNewPosts), 이건 잔량이 모자라 미룬 것이 아니라 Brevo 오류라
+// 다음 Brevo 하루까지 기다릴 까닭이 없다. 잔량은 아래에서 따로 보므로 한도를 넘겨 보내지는 않는다.
 async function runFlush(): Promise<number> {
   const db = getDb();
   const due = db
     .select()
     .from(emailQueue)
     // queued_at 은 datetime('now') 형식의 UTC 다. 둘 다 UTC 날짜로 비교한다.
-    .where(sql`date(${emailQueue.queuedAt}) < date('now')`)
+    .where(sql`(date(${emailQueue.queuedAt}) < date('now') OR ${emailQueue.attempts} > 0)`)
     .orderBy(emailQueue.id)
     .all();
   if (due.length === 0) return 0;
@@ -372,6 +387,7 @@ export async function notifyNewPosts(newPosts: NewPost[]): Promise<void> {
   const batchId = randomUUID();
   const maxPerDay = getMaxEmailsPerUserPerDay(db);
   let queued = 0;
+  let retrying = 0;
 
   // 순서는 userId 순 — 먼저 가입한 사람부터 보내고, 모자라면 뒤쪽이 다음 날로 밀린다.
   const ordered = [...userPosts].sort(([a], [b]) => a - b);
@@ -388,7 +404,7 @@ export async function notifyNewPosts(newPosts: NewPost[]): Promise<void> {
           error: `Daily per-user limit reached: ${maxPerDay}`,
         }).run();
       }
-      console.log(`[Email] Skipped ${userData.email}: daily limit (${maxPerDay}) reached`);
+      console.log(`[Email] Skipped user ${userId}: daily limit (${maxPerDay}) reached`);
       continue;
     }
 
@@ -398,8 +414,18 @@ export async function notifyNewPosts(newPosts: NewPost[]): Promise<void> {
       continue;
     }
 
-    await deliver(db, batchId, LIVE, userId, userData, userData.posts);
+    // 보내다 실패한 알림은 버리지 않고 큐에 넣는다. 이 실패가 첫 시도이므로 attempts 1 로 —
+    // 큐가 MAX_QUEUE_ATTEMPTS 까지 다시 보내 보고, 그래도 안 되면 버린다. 다음 큐 처리(매시 5분,
+    // 또는 다음 새 글 발송 직전)에 바로 다시 시도한다 (runFlush 의 attempts > 0 조건).
+    if (!(await deliver(db, batchId, LIVE, userId, userData, userData.posts))) {
+      db.insert(emailQueue).values({ userId, posts: JSON.stringify(userData.posts), attempts: 1 }).run();
+      retrying++;
+    }
     budget--;
+  }
+
+  if (retrying > 0) {
+    console.warn(`[Email] ${retrying} notifications failed and were queued for retry`);
   }
 
   if (queued > 0) {

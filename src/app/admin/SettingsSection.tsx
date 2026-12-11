@@ -4,7 +4,14 @@ import { useState } from 'react';
 import ToggleSwitch from '@/components/ToggleSwitch';
 import { BUTTON_GHOST, BUTTON_PRIMARY, Card, INPUT } from '@/components/ui';
 import { MIN_RENEWAL_OPEN_MONTH, parseRenewalOpenMonth } from '@/lib/subscription/period';
+import { checkSetting } from '@/lib/settings/rules';
 import type { Settings } from './types';
+
+// 저장 실패. field 가 있으면 그 입력칸 밑에 띄운다.
+export type SaveError = { message: string; field?: string };
+
+// 숫자 입력칸. 잘못된 값은 저장 전에 칸 밑에 바로 알린다 (설정 API 와 같은 규칙).
+const NUMERIC_FIELDS = ['maxSubscribers', 'subscriptionPrice', 'maxEmailsPerUserPerDay', 'brevoReserve'] as const;
 
 // 판매자 정보 입력칸. 라벨과 설정 키를 한 곳에 묶어 둔다.
 const BUSINESS_FIELDS: [keyof Settings, string][] = [
@@ -21,23 +28,24 @@ const BUSINESS_FIELDS: [keyof Settings, string][] = [
 // 1월은 고를 수 없다 (lib/subscription/period 의 MIN_RENEWAL_OPEN_MONTH 참고).
 const MONTHS = Array.from({ length: 13 - MIN_RENEWAL_OPEN_MONTH }, (_, i) => i + MIN_RENEWAL_OPEN_MONTH);
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, error, children }: { label: string; error?: string | null; children: React.ReactNode }) {
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{label}</label>
       {children}
+      {error && <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400 break-keep">{error}</p>}
     </div>
   );
 }
 
-// 개요 탭 안의 설정 섹션. 운영 값과 판매자 정보, 그리고 테스트 메일.
+// 설정 탭. 운영 값과 판매자 정보, 그리고 테스트 메일.
 export default function SettingsSection({
   settings,
   onSave,
   onTestEmail,
 }: {
   settings: Settings;
-  onSave: (next: Settings) => Promise<string | null>;
+  onSave: (next: Settings) => Promise<SaveError | null>;
   onTestEmail: () => Promise<string>;
 }) {
   const [testing, setTesting] = useState(false);
@@ -55,38 +63,49 @@ export default function SettingsSection({
   const [draft, setDraft] = useState<Settings>(settings);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SaveError | null>(null);
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
   const unlimited = draft.unlimitedSubscribers === 'true';
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
     setSaved(false);
+    setError(null);
   };
+
+  // 입력하는 대로 보이는 칸별 오류. 정원 칸은 무제한이면 잠겨 있어 보지 않는다.
+  const fieldErrors: Partial<Record<string, string>> = {};
+  for (const key of NUMERIC_FIELDS) {
+    if (key === 'maxSubscribers' && unlimited) continue;
+    const message = checkSetting(key, draft[key]);
+    if (message) fieldErrors[key] = message;
+  }
+  if (error?.field && !fieldErrors[error.field]) fieldErrors[error.field] = error.message;
+  const invalid = NUMERIC_FIELDS.some((key) => fieldErrors[key]);
 
   const save = async () => {
     setSaving(true);
     setError(null);
-    const message = await onSave(draft);
+    const result = await onSave(draft);
     setSaving(false);
-    if (message) setError(message);
+    if (result) setError(result);
     else setSaved(true);
   };
 
   return (
     <div className="space-y-6">
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">운영</h2>
           <div className="flex items-center gap-2">
-            {testResult && <span className="text-[11px] text-gray-500 dark:text-gray-400">{testResult}</span>}
+            {testResult && <span className="text-xs text-gray-500 dark:text-gray-400">{testResult}</span>}
             <button onClick={runTest} disabled={testing} className={BUTTON_GHOST}>
               {testing ? '발송 중...' : '테스트 메일'}
             </button>
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <Field label="최대 구독자 수">
+          <Field label="최대 구독자 수" error={fieldErrors.maxSubscribers}>
             <div className="flex items-center gap-3">
               <input
                 type="number"
@@ -106,11 +125,11 @@ export default function SettingsSection({
               <span className="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">무제한</span>
             </div>
           </Field>
-          <Field label="연간 구독료 (원)">
-            <input type="number" min={0} value={draft.subscriptionPrice} onChange={(e) => set('subscriptionPrice', e.target.value)} className={INPUT} />
+          <Field label="연간 구독료 (원)" error={fieldErrors.subscriptionPrice}>
+            <input type="number" min={0} step={100} inputMode="numeric" aria-invalid={!!fieldErrors.subscriptionPrice} value={draft.subscriptionPrice} onChange={(e) => set('subscriptionPrice', e.target.value)} className={INPUT} />
           </Field>
-          <Field label="유저별 일일 최대 발송">
-            <input type="number" min={0} value={draft.maxEmailsPerUserPerDay} onChange={(e) => set('maxEmailsPerUserPerDay', e.target.value)} className={INPUT} />
+          <Field label="유저별 일일 최대 발송" error={fieldErrors.maxEmailsPerUserPerDay}>
+            <input type="number" min={1} inputMode="numeric" aria-invalid={!!fieldErrors.maxEmailsPerUserPerDay} value={draft.maxEmailsPerUserPerDay} onChange={(e) => set('maxEmailsPerUserPerDay', e.target.value)} className={INPUT} />
           </Field>
           <Field label="신규 구독 접수">
             <div className="flex items-center gap-3 h-[38px]">
@@ -133,8 +152,8 @@ export default function SettingsSection({
               ))}
             </select>
           </Field>
-          <Field label="Brevo 여유분">
-            <input type="number" min={0} value={draft.brevoReserve} onChange={(e) => set('brevoReserve', e.target.value)} className={INPUT} />
+          <Field label="Brevo 여유분" error={fieldErrors.brevoReserve}>
+            <input type="number" min={0} inputMode="numeric" aria-invalid={!!fieldErrors.brevoReserve} value={draft.brevoReserve} onChange={(e) => set('brevoReserve', e.target.value)} className={INPUT} />
           </Field>
           <Field label="게시글 수정 알림">
             <div className="flex items-center gap-3 h-[38px]">
@@ -148,7 +167,7 @@ export default function SettingsSection({
         </div>
       </Card>
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
           판매자 정보 <span className="ml-1 text-xs font-normal text-gray-400 dark:text-gray-500">전자상거래 고지 · /policy 에 그대로 표시, 비워두면 &quot;미등록&quot;</span>
         </h2>
@@ -164,12 +183,13 @@ export default function SettingsSection({
       </Card>
 
       <div className="flex items-center gap-3">
-        <button onClick={save} disabled={!dirty || saving} className={BUTTON_PRIMARY}>
+        <button onClick={save} disabled={!dirty || saving || invalid} className={BUTTON_PRIMARY}>
           {saving ? '저장 중...' : '설정 저장'}
         </button>
-        {dirty && !saving && <span className="text-xs text-amber-600 dark:text-amber-400">저장되지 않은 변경이 있습니다.</span>}
+        {invalid && <span className="text-xs text-red-600 dark:text-red-400">잘못된 값을 고쳐야 저장됩니다.</span>}
+        {!invalid && dirty && !saving && !error && <span className="text-xs text-amber-600 dark:text-amber-400">저장되지 않은 변경이 있습니다.</span>}
         {saved && !dirty && <span className="text-xs text-green-600 dark:text-green-400">저장됨</span>}
-        {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
+        {error && !error.field && <span className="text-xs text-red-600 dark:text-red-400">{error.message}</span>}
       </div>
     </div>
   );

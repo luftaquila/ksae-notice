@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createTestDb, seedUser, seedAlertPreference, seedEmailLog, UNEXPIRED, type MockSession, type TestDb } from '../helpers';
+import { createTestDb, seedUser, seedAlertPreference, seedEmailLog, seedPayment, UNEXPIRED, type MockSession, type TestDb } from '../helpers';
 import { eq, and } from 'drizzle-orm';
-import { users, alertPreferences, emailQueue, settings } from '@/lib/db/schema';
+import { users, alertPreferences, emailQueue, settings, adminActions } from '@/lib/db/schema';
 import { ALERT_CATEGORIES } from '@/lib/constants';
 
 let db: TestDb;
@@ -264,5 +264,64 @@ describe('PATCH /api/admin/users - grant_year follows the renewal window', () =>
     const inside = seedUser(db, { googleId: 'g2', email: 'b@test.com', subscriptionExpiresAt: null });
     await PATCH(patchReq({ userId: inside, action: 'grant_year' }));
     expect(expiryOf(inside)).toBe(`${year + 1}-12-31T23:59:59.000Z`);
+  });
+});
+
+// 1년 부여·구독 해지는 결제 원장에 남지 않는다. 누가 언제 무엇을 바꿨는지 따로 남긴다.
+describe('PATCH /api/admin/users - period changes are recorded', () => {
+  beforeEach(() => {
+    db = createTestDb();
+    mockAdminSession = { user: { id: 99, email: 'admin@test.com', isAdmin: true } };
+  });
+
+  const actions = () => db.select().from(adminActions).all();
+
+  it('records grant_year with the admin and the expiry before and after', async () => {
+    const userId = seedUser(db, { googleId: 'g1', email: 'a@test.com', subscriptionExpiresAt: null });
+    const res = await PATCH(patchReq({ userId, action: 'grant_year' }));
+    const { expiresAt } = await res.json();
+
+    expect(actions()).toEqual([
+      expect.objectContaining({ action: 'grant_year', userId, adminEmail: 'admin@test.com', beforeExpiresAt: null, afterExpiresAt: expiresAt }),
+    ]);
+  });
+
+  it('records revoke_period and delete with the expiry they took away', async () => {
+    const userId = seedUser(db, { googleId: 'g1', email: 'a@test.com', subscriptionExpiresAt: UNEXPIRED });
+    await PATCH(patchReq({ userId, action: 'revoke_period' }));
+    const other = seedUser(db, { googleId: 'g2', email: 'b@test.com', subscriptionExpiresAt: UNEXPIRED });
+    await PATCH(patchReq({ userId: other, action: 'delete' }));
+
+    expect(actions().map((a) => [a.action, a.userId, a.beforeExpiresAt, a.afterExpiresAt])).toEqual([
+      ['revoke_period', userId, UNEXPIRED, null],
+      ['delete', other, UNEXPIRED, null],
+    ]);
+  });
+
+  it('does not record alert switches', async () => {
+    const userId = seedUser(db, { googleId: 'g1', email: 'a@test.com' });
+    await PATCH(patchReq({ userId, action: 'disable_all_alerts' }));
+    expect(actions()).toEqual([]);
+  });
+
+  it('returns 404 and records nothing for an unknown user', async () => {
+    expect((await PATCH(patchReq({ userId: 12345, action: 'revoke_period' }))).status).toBe(404);
+    expect(actions()).toEqual([]);
+  });
+
+  // 관리자가 준 좌석과 결제한 좌석을 가른다.
+  it('tells admin-granted seats from paid and free ones in the list', async () => {
+    const granted = seedUser(db, { googleId: 'g1', email: 'a@test.com', subscriptionExpiresAt: null });
+    await PATCH(patchReq({ userId: granted, action: 'grant_year' }));
+    const paid = seedUser(db, { googleId: 'g2', email: 'b@test.com', subscriptionExpiresAt: UNEXPIRED });
+    seedPayment(db, { userId: paid, status: 'paid', amount: 1000, grantedTo: UNEXPIRED });
+    const free = seedUser(db, { googleId: 'g3', email: 'c@test.com', subscriptionExpiresAt: UNEXPIRED });
+    seedPayment(db, { userId: free, status: 'paid', amount: 0, method: 'free', grantedTo: UNEXPIRED });
+    const legacy = seedUser(db, { googleId: 'g4', email: 'd@test.com', subscriptionExpiresAt: UNEXPIRED });
+    const none = seedUser(db, { googleId: 'g5', email: 'e@test.com', subscriptionExpiresAt: null });
+
+    const data = await (await GET()).json();
+    const source = (id: number) => data.users.find((u: { id: number }) => u.id === id).seatSource;
+    expect([source(granted), source(paid), source(free), source(legacy), source(none)]).toEqual(['admin', 'paid', 'free', 'other', null]);
   });
 });
