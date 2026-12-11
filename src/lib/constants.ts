@@ -61,8 +61,8 @@ export const ALERT_CATEGORIES = [
 ] as const;
 
 // 분류 칩·필터 색. 분류마다 색이 달라 목록에서 한눈에 구분된다. 색은 테마 개편 전과 같다
-// (Formula 는 globals.css 가 blue-* 를 KSAE 남색으로 바꿔 두어 남색으로 나온다). 메일 템플릿도
-// 같은 값을 쓴다. 키는 화면 라벨이다 (getPostLabel·getCategoryLabel 이 돌려주는 값).
+// (Formula 의 파랑은 남색으로 바뀐 blue-* 가 아니라 원래 파랑인 azure-* 다, globals.css). 메일
+// 템플릿도 같은 값을 쓴다. 키는 화면 라벨이다 (getPostLabel·getCategoryLabel 이 돌려주는 값).
 interface CategoryStyle {
   chip: string;
   chipHover: string;
@@ -87,11 +87,11 @@ export const CATEGORY_COLORS: Record<string, CategoryStyle> = {
     email: { bg: '#ffedd5', text: '#c2410c' },
   },
   'Formula': {
-    chip: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400',
-    chipHover: 'bg-blue-100 text-blue-700 hover:bg-blue-200 active:bg-blue-200 dark:bg-blue-500/20 dark:text-blue-400 dark:hover:bg-blue-500/30 dark:active:bg-blue-500/30',
-    filterActive: 'bg-blue-600 text-white',
-    filterInactive: 'bg-blue-50 text-blue-600 hover:bg-blue-100 active:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20 dark:active:bg-blue-500/20',
-    email: { bg: '#e6ebf2', text: '#0d2f75' },
+    chip: 'bg-azure-100 text-azure-700 dark:bg-azure-500/20 dark:text-azure-400',
+    chipHover: 'bg-azure-100 text-azure-700 hover:bg-azure-200 active:bg-azure-200 dark:bg-azure-500/20 dark:text-azure-400 dark:hover:bg-azure-500/30 dark:active:bg-azure-500/30',
+    filterActive: 'bg-azure-600 text-white',
+    filterInactive: 'bg-azure-50 text-azure-600 hover:bg-azure-100 active:bg-azure-100 dark:bg-azure-500/10 dark:text-azure-400 dark:hover:bg-azure-500/20 dark:active:bg-azure-500/20',
+    email: { bg: '#dbeafe', text: '#1d4ed8' },
   },
   'EV': {
     chip: 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400',

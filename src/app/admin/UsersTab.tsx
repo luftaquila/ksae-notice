@@ -102,7 +102,7 @@ function Avatar({ name, email, muted }: { name: string | null; email: string; mu
       className={`w-8 h-8 shrink-0 rounded-full text-xs font-semibold flex items-center justify-center ${
         muted
           ? 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600'
-          : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+          : 'bg-azure-100 text-azure-700 dark:bg-azure-500/20 dark:text-azure-300'
       }`}
       aria-hidden="true"
     >
@@ -264,7 +264,7 @@ export default function UsersTab({
       const action = confirming.action;
       return (
         <>
-          <span className={`text-xs whitespace-normal ${action === 'grant_year' ? 'text-blue-700 dark:text-blue-300' : 'text-red-600 dark:text-red-400'}`}>{confirmText(user, action)}</span>
+          <span className={`text-xs whitespace-normal ${action === 'grant_year' ? 'text-azure-700 dark:text-azure-300' : 'text-red-600 dark:text-red-400'}`}>{confirmText(user, action)}</span>
           <button onClick={() => act(user.id, action)} disabled={busy !== null} className={action === 'grant_year' ? BUTTON_GRANT : BUTTON_DANGER_CONFIRM}>
             {isBusy(user.id, action) ? '처리 중...' : CONFIRM_LABEL[action]}
           </button>

@@ -54,7 +54,7 @@ export default function LoginButton() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={user.image} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full" />
           ) : (
-            <span className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 text-xs font-semibold flex items-center justify-center" aria-hidden="true">
+            <span className="w-7 h-7 rounded-full bg-azure-100 text-azure-700 dark:bg-azure-500/20 dark:text-azure-300 text-xs font-semibold flex items-center justify-center" aria-hidden="true">
               {initial}
             </span>
           )}

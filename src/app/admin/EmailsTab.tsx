@@ -112,7 +112,7 @@ export default function EmailsTab() {
                   <span>발송 <b className="text-gray-900 dark:text-gray-100">{p.sent}</b></span>
                   <span className={p.failed > 0 ? 'text-red-600 dark:text-red-400' : ''}>실패 {p.failed}</span>
                   <span>생략 {p.skipped}</span>
-                  <span className={p.queued > 0 ? 'text-blue-700 dark:text-blue-300' : ''}>대기 {p.queued}</span>
+                  <span className={p.queued > 0 ? 'text-azure-700 dark:text-azure-300' : ''}>대기 {p.queued}</span>
                 </div>
               </li>
             ))}

@@ -18,7 +18,7 @@ export const BUTTON_DANGER_CONFIRM =
 export const BUTTON_ENABLE =
   'text-xs px-3 py-1.5 rounded-lg border border-green-200 dark:border-green-500/30 bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400 hover:bg-green-100 hover:border-green-300 active:bg-green-100 active:border-green-300 dark:hover:bg-green-500/20 dark:hover:border-green-500/50 dark:active:bg-green-500/20 dark:active:border-green-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 export const BUTTON_GRANT =
-  'text-xs px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 hover:bg-blue-100 hover:border-blue-300 active:bg-blue-100 active:border-blue-300 dark:hover:bg-blue-500/20 dark:hover:border-blue-500/50 dark:active:bg-blue-500/20 dark:active:border-blue-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+  'text-xs px-3 py-1.5 rounded-lg border border-azure-200 dark:border-azure-500/30 bg-azure-50 dark:bg-azure-500/10 text-azure-700 dark:text-azure-300 hover:bg-azure-100 hover:border-azure-300 active:bg-azure-100 active:border-azure-300 dark:hover:bg-azure-500/20 dark:hover:border-azure-500/50 dark:active:bg-azure-500/20 dark:active:border-azure-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azure-500 focus-visible:ring-offset-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 export const INPUT =
   'w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
@@ -26,7 +26,7 @@ export type BadgeTone = 'gray' | 'blue' | 'green' | 'amber' | 'red';
 
 const BADGE_TONE: Record<BadgeTone, string> = {
   gray: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-  blue: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+  blue: 'bg-azure-50 text-azure-700 dark:bg-azure-500/15 dark:text-azure-300',
   green: 'bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400',
   amber: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
   red: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400',

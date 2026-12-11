@@ -213,7 +213,7 @@ export default function OverviewTab({
                 const status = CRAWL_STATUS[crawl.status] ?? { label: crawl.status, tone: 'gray' as BadgeTone };
                 const boardLabel = getBoardLabel(crawl.boardType);
                 const chip = crawl.boardType === 'notice'
-                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400'
+                  ? 'bg-azure-100 text-azure-700 dark:bg-azure-500/20 dark:text-azure-400'
                   : CATEGORY_COLORS[boardLabel]?.chip || 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400';
                 return (
                   <tr key={crawl.id} className={crawl.status === 'failed' ? 'bg-red-50/50 dark:bg-red-500/5' : ''}>
