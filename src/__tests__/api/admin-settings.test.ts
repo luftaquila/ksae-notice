@@ -125,3 +125,55 @@ describe('PUT /api/admin/settings', () => {
     expect(max!.value).toBe('999');
   });
 });
+
+describe('PUT /api/admin/settings - numeric validation', () => {
+  const stored = (key: string) => db.select().from(settings).where(eq(settings.key, key)).get()?.value;
+
+  beforeEach(() => {
+    db = createTestDb();
+    mockAdminSession = { user: { id: 1, email: 'admin@test.com', isAdmin: true } };
+    seedSetting(db, 'subscriptionPrice', '1000');
+    seedSetting(db, 'maxEmailsPerUserPerDay', '2');
+    seedSetting(db, 'maxSubscribers', '50');
+  });
+
+  // 1~999 는 카드 승인이 거절되는 금액이다. 예전에는 저장되고 읽을 때 1,000원으로 바뀌었다.
+  it.each(['1', '500', '999'])('rejects a price of %s won and saves nothing', async (price) => {
+    const res = await PUT(putReq({ subscriptionPrice: price, maxSubscribers: '70' }));
+    const data = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(data.field).toBe('subscriptionPrice');
+    expect(data.error).toContain('1,000원');
+    expect(stored('subscriptionPrice')).toBe('1000');
+    expect(stored('maxSubscribers')).toBe('50');
+  });
+
+  it.each(['0', '1000', '12000'])('accepts a price of %s won', async (price) => {
+    const res = await PUT(putReq({ subscriptionPrice: price }));
+    expect(res.status).toBe(200);
+    expect(stored('subscriptionPrice')).toBe(price);
+  });
+
+  it.each([
+    ['subscriptionPrice', '-1000'],
+    ['subscriptionPrice', '1000.5'],
+    ['maxEmailsPerUserPerDay', 'abc'],
+    ['maxEmailsPerUserPerDay', '0'],
+    ['maxEmailsPerUserPerDay', ''],
+    ['maxSubscribers', '-1'],
+    ['maxSubscribers', 'lots'],
+  ])('rejects %s = %j', async (key, value) => {
+    const res = await PUT(putReq({ [key]: value }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).field).toBe(key);
+  });
+
+  it('keeps the old cap and saves the rest when the cap is locked by the unlimited switch', async () => {
+    const res = await PUT(putReq({ unlimitedSubscribers: 'true', maxSubscribers: '', maxEmailsPerUserPerDay: '3' }));
+    expect(res.status).toBe(200);
+    expect(stored('maxSubscribers')).toBe('50');
+    expect(stored('unlimitedSubscribers')).toBe('true');
+    expect(stored('maxEmailsPerUserPerDay')).toBe('3');
+  });
+});
