@@ -7,20 +7,12 @@ import SiteFooter from '@/components/SiteFooter';
 import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
-const TITLE = 'KSAE 공지봇';
-const DESCRIPTION = 'KSAE 대학생 자작자동차대회 공지사항 및 규정 알림 봇';
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: TITLE,
-  description: DESCRIPTION,
-  openGraph: {
-    type: 'website',
-    siteName: 'KSAE 공지봇',
-    locale: 'ko_KR',
-    title: TITLE,
-    description: DESCRIPTION,
-  },
+  title: 'KSAE 공지봇',
+  description: 'KSAE 대학생 자작자동차대회 공지사항 및 규정 알림 봇',
+  // 제목과 설명은 쪽마다의 title·description 을 Next 가 그대로 가져다 쓴다.
+  openGraph: { type: 'website', siteName: 'KSAE 공지봇', locale: 'ko_KR' },
 };
 
 export default function RootLayout({
