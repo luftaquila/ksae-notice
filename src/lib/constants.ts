@@ -60,31 +60,75 @@ export const ALERT_CATEGORIES = [
   { id: 'form', label: '양식' },
 ] as const;
 
-// 분류 칩·필터 색. 분류마다 색을 달리하지 않는다 — 모든 분류가 같은 무채색이고, 선택된 필터만
-// 강조색(남색, globals.css 의 blue-*)으로 칠한다. 메일 템플릿도 같은 값을 쓴다.
-// 키는 화면 라벨이다 (getPostLabel·getCategoryLabel 이 돌려주는 값).
+// 분류 칩·필터 색. 분류마다 색이 달라 목록에서 한눈에 구분된다. 색은 테마 개편 전과 같다
+// (Formula 는 globals.css 가 blue-* 를 KSAE 남색으로 바꿔 두어 남색으로 나온다). 메일 템플릿도
+// 같은 값을 쓴다. 키는 화면 라벨이다 (getPostLabel·getCategoryLabel 이 돌려주는 값).
 interface CategoryStyle {
   chip: string;
   chipHover: string;
   filterActive: string;
   filterInactive: string;
+  // 메일 클라이언트는 CSS 변수를 못 읽어 값을 직접 쓴다.
   email: { bg: string; text: string };
 }
-
-const CATEGORY_STYLE: CategoryStyle = {
-  chip: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  chipHover: 'bg-gray-100 text-gray-700 hover:bg-gray-200 active:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:active:bg-gray-700',
-  filterActive: 'bg-blue-600 text-white',
-  filterInactive: 'bg-gray-100 text-gray-600 hover:bg-gray-200 active:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:active:bg-gray-700',
-  // 메일 클라이언트는 CSS 변수를 못 읽어 값을 직접 쓴다. 메일의 글 상자가 #fafafa 라 칩 바탕은
-  // 한 단계 짙은 gray-200 이고, 글자는 gray-700 이다.
-  email: { bg: '#e5e5e5', text: '#404040' },
+export const CATEGORY_COLORS: Record<string, CategoryStyle> = {
+  '공통': {
+    chip: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
+    chipHover: 'bg-gray-200 text-gray-700 hover:bg-gray-300 active:bg-gray-300 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:active:bg-gray-600',
+    filterActive: 'bg-gray-600 text-white dark:bg-gray-500',
+    filterInactive: 'bg-gray-100 text-gray-600 hover:bg-gray-200 active:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:active:bg-gray-700',
+    email: { bg: '#e5e5e5', text: '#404040' },
+  },
+  'Baja': {
+    chip: 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400',
+    chipHover: 'bg-orange-100 text-orange-700 hover:bg-orange-200 active:bg-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:hover:bg-orange-500/30 dark:active:bg-orange-500/30',
+    filterActive: 'bg-orange-500 text-white',
+    filterInactive: 'bg-orange-50 text-orange-600 hover:bg-orange-100 active:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-400 dark:hover:bg-orange-500/20 dark:active:bg-orange-500/20',
+    email: { bg: '#ffedd5', text: '#c2410c' },
+  },
+  'Formula': {
+    chip: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400',
+    chipHover: 'bg-blue-100 text-blue-700 hover:bg-blue-200 active:bg-blue-200 dark:bg-blue-500/20 dark:text-blue-400 dark:hover:bg-blue-500/30 dark:active:bg-blue-500/30',
+    filterActive: 'bg-blue-600 text-white',
+    filterInactive: 'bg-blue-50 text-blue-600 hover:bg-blue-100 active:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20 dark:active:bg-blue-500/20',
+    email: { bg: '#e6ebf2', text: '#0d2f75' },
+  },
+  'EV': {
+    chip: 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400',
+    chipHover: 'bg-purple-100 text-purple-700 hover:bg-purple-200 active:bg-purple-200 dark:bg-purple-500/20 dark:text-purple-400 dark:hover:bg-purple-500/30 dark:active:bg-purple-500/30',
+    filterActive: 'bg-purple-600 text-white',
+    filterInactive: 'bg-purple-50 text-purple-600 hover:bg-purple-100 active:bg-purple-100 dark:bg-purple-500/10 dark:text-purple-400 dark:hover:bg-purple-500/20 dark:active:bg-purple-500/20',
+    email: { bg: '#f3e8ff', text: '#7e22ce' },
+  },
+  '자율주행': {
+    chip: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400',
+    chipHover: 'bg-rose-100 text-rose-700 hover:bg-rose-200 active:bg-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/30 dark:active:bg-rose-500/30',
+    filterActive: 'bg-rose-500 text-white',
+    filterInactive: 'bg-rose-50 text-rose-500 hover:bg-rose-100 active:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20 dark:active:bg-rose-500/20',
+    email: { bg: '#ffe4e6', text: '#be123c' },
+  },
+  '규정': {
+    chip: 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400',
+    chipHover: 'bg-green-100 text-green-700 hover:bg-green-200 active:bg-green-200 dark:bg-green-500/20 dark:text-green-400 dark:hover:bg-green-500/30 dark:active:bg-green-500/30',
+    filterActive: 'bg-green-600 text-white',
+    filterInactive: 'bg-green-50 text-green-600 hover:bg-green-100 active:bg-green-100 dark:bg-green-500/10 dark:text-green-400 dark:hover:bg-green-500/20 dark:active:bg-green-500/20',
+    email: { bg: '#dcfce7', text: '#15803d' },
+  },
+  '경기결과': {
+    chip: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-400',
+    chipHover: 'bg-amber-100 text-amber-800 hover:bg-amber-200 active:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:hover:bg-amber-500/30 dark:active:bg-amber-500/30',
+    filterActive: 'bg-amber-500 text-white',
+    filterInactive: 'bg-amber-50 text-amber-700 hover:bg-amber-100 active:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/20 dark:active:bg-amber-500/20',
+    email: { bg: '#fef3c7', text: '#92400e' },
+  },
+  '양식': {
+    chip: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-400',
+    chipHover: 'bg-cyan-100 text-cyan-700 hover:bg-cyan-200 active:bg-cyan-200 dark:bg-cyan-500/20 dark:text-cyan-400 dark:hover:bg-cyan-500/30 dark:active:bg-cyan-500/30',
+    filterActive: 'bg-cyan-600 text-white',
+    filterInactive: 'bg-cyan-50 text-cyan-600 hover:bg-cyan-100 active:bg-cyan-100 dark:bg-cyan-500/10 dark:text-cyan-400 dark:hover:bg-cyan-500/20 dark:active:bg-cyan-500/20',
+    email: { bg: '#cffafe', text: '#0e7490' },
+  },
 };
-
-export const CATEGORY_COLORS: Record<string, CategoryStyle> = Object.fromEntries(
-  [...Object.values(NOTICE_CATEGORIES), ...BOARDS.filter((b) => b.type !== 'notice').map((b) => b.label)]
-    .map((label) => [label, CATEGORY_STYLE]),
-);
 
 // 구독 카테고리 ID → 화면 라벨 (CATEGORY_COLORS 의 키). notice_X 는 공지 카테고리,
 // 나머지는 게시판 type 그대로다.
