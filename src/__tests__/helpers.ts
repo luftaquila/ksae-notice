@@ -71,9 +71,29 @@ export function createTestDb() {
       started_at TEXT NOT NULL,
       finished_at TEXT,
       new_posts_count INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL
+      status TEXT NOT NULL,
+      error TEXT
     );
     CREATE INDEX crawl_logs_status_started_at_idx ON crawl_logs(status, started_at);
+    CREATE INDEX crawl_logs_board_started_at_idx ON crawl_logs(board_type, started_at);
+    CREATE TABLE admin_actions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      action TEXT NOT NULL,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      admin_email TEXT,
+      before_expires_at TEXT,
+      after_expires_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX admin_actions_user_id_idx ON admin_actions(user_id);
+    CREATE TABLE ops_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      code TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX ops_events_kind_created_at_idx ON ops_events(kind, created_at);
     CREATE TABLE settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL

@@ -101,8 +101,11 @@ export const crawlLogs = sqliteTable('crawl_logs', {
   finishedAt: text('finished_at'),
   newPostsCount: integer('new_posts_count').notNull().default(0),
   status: text('status').notNull(),
+  // 실패 사유 코드 (lib/crawler/health 의 crawlErrorCode). 성공한 행은 NULL.
+  error: text('error'),
 }, (table) => [
   index('crawl_logs_status_started_at_idx').on(table.status, table.startedAt),
+  index('crawl_logs_board_started_at_idx').on(table.boardType, table.startedAt),
 ]);
 
 export const settings = sqliteTable('settings', {
@@ -149,3 +152,32 @@ export const payments = sqliteTable(
     index('payments_status_created_idx').on(table.status, table.createdAt),
   ],
 );
+
+// 관리자가 카드 결제 없이 구독 기간을 바꾼 기록 (1년 부여, 구독 해지). 결제 원장(payments)에
+// 남지 않는 기간 변경이라 따로 적는다 — 무상 좌석과 유료 좌석을 가르는 근거이기도 하다.
+export const adminActions = sqliteTable('admin_actions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  action: text('action').notNull(),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id),
+  adminEmail: text('admin_email'),
+  beforeExpiresAt: text('before_expires_at'),
+  afterExpiresAt: text('after_expires_at'),
+  createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
+}, (table) => [
+  index('admin_actions_user_id_idx').on(table.userId),
+]);
+
+// 사람이 아니라 시스템이 내린 운영 판단 중 화면에 보여야 하는 것. 지금은 Brevo 잔량이 모자라
+// 그날의 갱신 안내를 통째로 건너뛴 날(kind='renewal_skipped')만 적는다. 콘솔에만 남기면
+// 관리자 화면에서 알 길이 없다.
+export const opsEvents = sqliteTable('ops_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind').notNull(),
+  code: text('code').notNull(),
+  count: integer('count').notNull().default(0),
+  createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
+}, (table) => [
+  index('ops_events_kind_created_at_idx').on(table.kind, table.createdAt),
+]);
