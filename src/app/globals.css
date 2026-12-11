@@ -2,11 +2,63 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@theme {
+  /* 글꼴은 기기에 있는 것을 쓴다. 내려받는 글꼴이 없고, 영문과 한글이 같은 계열로 나온다. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* 회색은 푸른 기가 없는 무채색이다(tailwind 의 neutral 값). 화면 전체가 gray-* 클래스를
+     쓰므로 여기서 값만 바꾼다. */
+  --color-gray-50: oklch(98.5% 0 0);
+  --color-gray-100: oklch(97% 0 0);
+  --color-gray-200: oklch(92.2% 0 0);
+  --color-gray-300: oklch(87% 0 0);
+  --color-gray-400: oklch(70.8% 0 0);
+  --color-gray-500: oklch(55.6% 0 0);
+  --color-gray-600: oklch(43.9% 0 0);
+  --color-gray-700: oklch(37.1% 0 0);
+  --color-gray-800: oklch(26.9% 0 0);
+  --color-gray-900: oklch(20.5% 0 0);
+  --color-gray-950: oklch(14.5% 0 0);
+
+  /* 강조색은 하나, KSAE 자작자동차대회 공지 게시판(ksae.org)의 남색이다. 게시판 제목이 #0D2F75,
+     표 윗선이 #09397D, 머리행이 #E6EBF2 다. 화면 곳곳의 blue-* 클래스(링크, 선택 상태, 주 버튼,
+     초점 테두리)가 모두 강조색 자리라 파랑 단계를 이 남색으로 바꾼다. 같은 색상각(262.4)에서
+     밝기만 옮겼고, 600 이 게시판 남색 그대로다(흰 바탕 대비 12.5:1). 100 은 게시판 머리행 색이다.
+     빨강·주황·초록은 상태(오류, 경고, 완료)를 말할 때만 쓴다. */
+  --color-blue-50: oklch(97.2% 0.007 262.4);   /* #f3f6fb */
+  --color-blue-100: oklch(93.8% 0.0115 262.4); /* #e6ebf2 */
+  --color-blue-200: oklch(86.5% 0.03 262.4);   /* #c8d3e7 */
+  --color-blue-300: oklch(76% 0.06 262.4);     /* #9db2d8 */
+  --color-blue-400: oklch(60% 0.105 262.4);    /* #5e7fbf */
+  --color-blue-500: oklch(45% 0.13 262.4);     /* #2b519c */
+  --color-blue-600: oklch(33% 0.1266 262.4);   /* #0d2f75 */
+  --color-blue-700: oklch(28.5% 0.112 262.4);  /* #082460 */
+  --color-blue-800: oklch(24.5% 0.095 262.4);  /* #051c4d */
+  --color-blue-900: oklch(20.5% 0.075 262.4);  /* #041439 */
+  --color-blue-950: oklch(15.5% 0.055 262.4);  /* #020a23 */
 }
 
-body {
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+@layer base {
+  /* 어두운 화면에서는 게시판 남색이 바탕(gray-950)과 1.6:1 로 묻힌다. 같은 색상각에서 밝힌 값으로
+     갈아 끼운다. 600(채운 버튼·선택 상태)은 흰 글자 6.1:1, 바탕 3.2:1 이고, 400(링크 글자)은
+     gray-900 위 8.3:1 이다. 나머지 단계는 어두운 면의 옅은 칠에만 쓰여 그대로 둔다. */
+  html.dark {
+    --color-blue-300: oklch(85% 0.06 262.4);  /* #b9cff6 */
+    --color-blue-400: oklch(76% 0.09 262.4);  /* #92b1eb */
+    --color-blue-500: oklch(62% 0.13 262.4);  /* #5b84d4 */
+    --color-blue-600: oklch(50% 0.145 262.4); /* #335fb5 */
+    --color-blue-700: oklch(44% 0.14 262.4);  /* #254d9e */
+  }
+
+  body {
+    font-family: var(--font-sans);
+    /* 날짜·숫자가 자리마다 같은 폭을 차지해 목록과 표에서 세로로 줄이 맞는다. */
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 체크박스 같은 브라우저 기본 입력도 같은 강조색을 쓴다. */
+  html {
+    accent-color: var(--color-blue-600);
+  }
 }

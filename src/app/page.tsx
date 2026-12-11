@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import PostTable from '@/components/PostTable';
+import SubscribePrompt from '@/components/SubscribePrompt';
 
 interface Stats {
   activeSubscribers: number;
@@ -155,6 +156,15 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      {/* 목록 위 한 줄. 신규 구독을 받을 때만, 구독하지 않은 사람에게. */}
+      <SubscribePrompt
+        accepting={
+          stats
+            ? stats.registrationOpen && (stats.maxSubscribers === null || stats.activeSubscribers < stats.maxSubscribers)
+            : null
+        }
+      />
 
       {/* Post list */}
       <PostTable refreshToken={refreshToken} />
