@@ -1,8 +1,13 @@
 import { eq, and, gte, isNull, lt } from 'drizzle-orm';
 import { getDb } from '../db';
-import { users, emailLogs } from '../db/schema';
+import { users, emailLogs, opsEvents } from '../db/schema';
 import { sendEmail, getRemainingCredits } from '../email/brevo';
 import { renewalReminder } from '../email/templates';
+import { emailErrorCode, scrubAddresses } from '../email/errors';
+
+// 그날 안내를 통째로 건너뛴 기록 (ops_events.kind). 관리자 갱신 시즌 패널이 읽는다.
+export const RENEWAL_SKIPPED = 'renewal_skipped';
+export type RenewalSkipCode = 'brevo_short' | 'brevo_unavailable';
 
 const SITE_URL = process.env.SITE_URL || 'http://localhost:3000';
 
@@ -54,11 +59,13 @@ export async function checkAndSendRenewalReminders(): Promise<void> {
     remaining = await getRemainingCredits();
   } catch (error) {
     console.error('[Renewal] Failed to check Brevo remaining credits:', error);
+    recordSkip('brevo_unavailable', todayRecipients.length);
     return;
   }
 
   if (remaining < todayRecipients.length) {
     console.warn(`[Renewal] Brevo remaining credits (${remaining}) < recipients (${todayRecipients.length}), skipping all reminders`);
+    recordSkip('brevo_short', todayRecipients.length);
     return;
   }
 
@@ -93,16 +100,20 @@ export async function checkAndSendRenewalReminders(): Promise<void> {
         status: 'sent',
       }).run();
 
-      console.log(`[Renewal] Reminder sent to ${user.email}`);
+      console.log(`[Renewal] Reminder sent to user ${user.userId}`);
     } catch (error) {
-      const errMsg = error instanceof Error ? error.message : String(error);
+      const errMsg = scrubAddresses(error instanceof Error ? error.message : String(error));
       db.insert(emailLogs).values({
         userId: user.userId,
         type: 'renewal_reminder',
         status: 'failed',
         error: errMsg,
       }).run();
-      console.error(`[Renewal] Failed to send to ${user.email}:`, errMsg);
+      console.error(`[Renewal] Failed to send to user ${user.userId}: ${emailErrorCode(errMsg)}`);
     }
   }
+}
+
+function recordSkip(code: RenewalSkipCode, recipients: number) {
+  getDb().insert(opsEvents).values({ kind: RENEWAL_SKIPPED, code, count: recipients }).run();
 }
