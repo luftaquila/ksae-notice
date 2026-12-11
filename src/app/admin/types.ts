@@ -1,4 +1,12 @@
 // 관리자 화면의 탭들이 같이 보는 자료 모양. 서버 응답(/api/admin/*)을 그대로 옮긴 것이다.
+// 서버 모듈이 내보내는 모양은 import type 으로 가져온다 — 번들에는 들어가지 않는다.
+import type { CrawlHealth } from '@/lib/crawler/health';
+import type { RenewalSeason, RenewalStatus } from '@/lib/admin/renewal';
+import type { SeatSource, AdminActionRecord } from '@/lib/admin/actions';
+import type { PostDelivery, QueueEntry, SendLogRow, UserEmailSummary } from '@/lib/admin/emails';
+import type { RefundEligibility, YearRevenue } from '@/lib/admin/payments';
+
+export type { CrawlHealth, RenewalSeason, RenewalStatus, SeatSource, AdminActionRecord, PostDelivery, QueueEntry, SendLogRow, UserEmailSummary, RefundEligibility, YearRevenue };
 
 export interface UserInfo {
   id: number;
@@ -11,6 +19,11 @@ export interface UserInfo {
   alertsPausedAt: string | null;
   emailsSent: number;
   emailsSkipped: number;
+  emailsFailed: number;
+  queued: boolean;
+  seatSource: SeatSource | null;
+  failing: boolean;
+  renewal: RenewalStatus | null;
 }
 
 export type UserAction =
@@ -26,7 +39,10 @@ export interface FailedEmail {
   id: number;
   userId: number;
   email: string;
+  type: string;
+  posts: number;
   error: string | null;
+  errorLabel: string | null;
   sentAt: string;
 }
 
@@ -37,6 +53,7 @@ export interface CrawlLog {
   finishedAt: string | null;
   newPostsCount: number;
   status: string;
+  error: string | null;
 }
 
 export interface AdminStats {
@@ -60,7 +77,16 @@ export interface AdminStats {
     recentFailed: FailedEmail[];
   };
   recentCrawls: CrawlLog[];
+  crawlHealth: CrawlHealth;
+  renewal: RenewalSeason;
 }
+
+// /api/admin/brevo. 읽는 중은 화면에서만 있는 상태다.
+export type BrevoState =
+  | { status: 'loading' }
+  | { status: 'ok'; remaining: number }
+  | { status: 'not_configured' }
+  | { status: 'error'; reason?: string };
 
 export interface Settings {
   maxSubscribers: string;
@@ -83,12 +109,14 @@ export interface Settings {
 
 export interface Payment {
   orderId: string;
+  userId: number;
   userEmail: string;
   goodsName: string;
   targetYear: number;
   amount: number;
   status: string;
   method: string | null;
+  tid: string | null;
   grantedFrom: string | null;
   grantedTo: string | null;
   failReason: string | null;
@@ -96,4 +124,19 @@ export interface Payment {
   createdAt: string;
   approvedAt: string | null;
   cancelledAt: string | null;
+}
+
+export interface PaymentsPage {
+  payments: Payment[];
+  total: number;
+  counts: Record<string, number> & { all: number };
+  revenue: YearRevenue[];
+}
+
+export interface UserDetail {
+  user: { id: number; email: string; expiresAt: string | null; renewedAt: string | null; pausedAt: string | null; deletedAt: string | null };
+  seatSource: SeatSource | null;
+  payments: Pick<Payment, 'orderId' | 'targetYear' | 'amount' | 'status' | 'method' | 'createdAt' | 'approvedAt' | 'cancelledAt'>[];
+  emails: UserEmailSummary;
+  actions: AdminActionRecord[];
 }
