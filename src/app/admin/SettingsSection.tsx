@@ -15,6 +15,7 @@ const BUSINESS_FIELDS: [keyof Settings, string][] = [
   ['bizAddress', '사업장 주소'],
   ['bizTel', '연락처'],
   ['bizEmail', '이메일'],
+  ['bizHosting', '호스팅 제공자'],
 ];
 
 // 1월은 고를 수 없다 (lib/subscription/period 의 MIN_RENEWAL_OPEN_MONTH 참고).

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { MIN_CARD_AMOUNT } from '@/lib/payment/nicepay';
 import { getBusinessInfo, getSubscriptionPrice, isFreeSubscription } from '@/lib/payment/pricing';
+import { ftcBusinessUrl } from '@/lib/ftc';
 import { getRenewalOpenMonth } from '@/lib/subscription/capacity';
 
 // 설정값을 읽으므로 빌드 시점에 미리 그릴 수 없다.
@@ -41,6 +42,7 @@ export default async function PolicyPage() {
   const openMonth = getRenewalOpenMonth();
   // 값이 비어 있으면 그럴듯한 자리표시자 대신 사실대로 적는다.
   const or = (value: string) => value || '미등록';
+  const ftcUrl = ftcBusinessUrl(business.bizRegNo);
   const contact = business.bizEmail ? (
     <a href={`mailto:${business.bizEmail}`} className="underline underline-offset-2">{business.bizEmail}</a>
   ) : (
@@ -55,11 +57,20 @@ export default async function PolicyPage() {
         <dl>
           <Row label="상호" value={or(business.bizName)} />
           <Row label="대표자" value={or(business.bizOwner)} />
-          <Row label="사업자등록번호" value={or(business.bizRegNo)} />
+          <Row
+            label="사업자등록번호"
+            value={ftcUrl ? (
+              <>
+                {business.bizRegNo}{' '}
+                <a href={ftcUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">사업자정보 확인</a>
+              </>
+            ) : or(business.bizRegNo)}
+          />
           <Row label="통신판매업" value={or(business.bizMailOrderNo)} />
           <Row label="주소" value={or(business.bizAddress)} />
           <Row label="연락처" value={or(business.bizTel)} />
           <Row label="이메일" value={contact} />
+          <Row label="호스팅 제공자" value={or(business.bizHosting)} />
         </dl>
       </Section>
 

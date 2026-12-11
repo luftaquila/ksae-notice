@@ -38,6 +38,8 @@ export function runMigrations() {
     ['bizAddress', '대전광역시 유성구 계룡로46번길 61, 204호'],
     ['bizTel', '010-9479-3691'],
     ['bizEmail', 'mail@luftaquila.io'],
+    // 서버는 Oracle Cloud 춘천 리전이다. 한국 고객의 클라우드 계약 상대방이 한국오라클 유한회사다.
+    ['bizHosting', '한국오라클 유한회사'],
   ];
 
   for (const [key, value] of defaults) {

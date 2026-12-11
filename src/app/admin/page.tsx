@@ -44,6 +44,7 @@ const DEFAULT_SETTINGS: Settings = {
   bizAddress: '',
   bizTel: '',
   bizEmail: '',
+  bizHosting: '',
 };
 
 export default function AdminPage() {

@@ -3,7 +3,8 @@ import { MIN_CARD_AMOUNT } from './nicepay';
 
 export const DEFAULT_SUBSCRIPTION_PRICE = 1000;
 
-// 전자상거래 고지 정보. 값은 관리자 화면에서 채우고 /policy 가 그대로 렌더한다.
+// 전자상거래 고지 정보. 값은 관리자 화면에서 채우고 /policy 와 하단정보가 그대로 렌더한다.
+// bizHosting 은 호스팅서비스를 제공하는 자의 상호다(법 제10조제1항제6호, 시행령 제11조의4).
 export const BUSINESS_SETTING_KEYS = [
   'bizName',
   'bizOwner',
@@ -12,6 +13,7 @@ export const BUSINESS_SETTING_KEYS = [
   'bizAddress',
   'bizTel',
   'bizEmail',
+  'bizHosting',
 ] as const;
 
 export type BusinessInfo = Record<(typeof BUSINESS_SETTING_KEYS)[number], string>;

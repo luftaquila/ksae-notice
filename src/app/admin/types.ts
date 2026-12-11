@@ -78,6 +78,7 @@ export interface Settings {
   bizAddress: string;
   bizTel: string;
   bizEmail: string;
+  bizHosting: string;
 }
 
 export interface Payment {
