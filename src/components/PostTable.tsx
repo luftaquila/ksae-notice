@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { BOARDS, CATEGORY_COLORS, NOTICE_CATEGORIES, getBoardCode, getPostLabel } from '@/lib/constants';
+import { BOARDS, CATEGORY_COLORS, NOTICE_CATEGORIES, POSTS_PER_PAGE as PER_PAGE, getBoardCode, getPostLabel } from '@/lib/constants';
 import CategoryFilter from './CategoryFilter';
 
-interface Post {
+export interface Post {
   id: number;
   boardType: string;
   postNumber: number;
@@ -26,9 +26,6 @@ function getMobileUrl(post: Post): string {
   return `https://www.ksae.org/jajak/mobile/bbs/view.php?number=${post.postNumber}&page=1&code=${getBoardCode(post.boardType)}`;
 }
 
-// 한 쪽에 보이는 글 수. 고르는 칸은 없앴다.
-const PER_PAGE = 10;
-
 // 등록일은 YYYY-MM-DD 로만 보인다.
 function formatPostDate(date: string): string {
   return date.slice(0, 10);
@@ -49,10 +46,17 @@ const PAGE_BUTTON =
   'px-2 py-1.5 rounded text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 active:text-blue-600 dark:active:text-blue-400 disabled:text-gray-300 dark:disabled:text-gray-600 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition cursor-pointer';
 
 // refreshToken 이 바뀌면 같은 조건으로 목록을 다시 읽는다 — 크롤이 끝났다는 신호를 받은
-// 페이지가 올려 준다. 페이지 번호·필터는 그대로다.
-export default function PostTable({ refreshToken = 0 }: { refreshToken?: number }) {
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
+// 페이지가 올려 준다. 페이지 번호·필터는 그대로다. initial 은 서버가 그린 첫 쪽이다 —
+// 크롤러가 JS 없이도 글 목록을 읽게 하고, 첫 로드에 '불러오는 중' 을 띄우지 않는다.
+export default function PostTable({
+  refreshToken = 0,
+  initial,
+}: {
+  refreshToken?: number;
+  initial?: { posts: Post[]; totalPages: number };
+}) {
+  const [posts, setPosts] = useState<Post[]>(initial?.posts ?? []);
+  const [loading, setLoading] = useState(!initial);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -64,10 +68,10 @@ export default function PostTable({ refreshToken = 0 }: { refreshToken?: number 
     const savedPinned = localStorage.getItem('pinnedFirst');
     if (savedPinned !== null) setPinnedFirst(savedPinned === 'true');
   }, []);
-  const [totalPages, setTotalPages] = useState(1);
+  const [totalPages, setTotalPages] = useState(initial?.totalPages ?? 1);
   const isMobile = useIsMobile();
 
-  const isInitialLoad = useRef(true);
+  const isInitialLoad = useRef(!initial);
 
   const fetchPosts = useCallback(async () => {
     if (isInitialLoad.current) setLoading(true);

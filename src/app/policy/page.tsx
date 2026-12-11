@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'KSAE 공지봇 · 판매자 정보 및 환불규정',
+  alternates: { canonical: '/policy' },
 };
 
 function Section({ id, title, eyebrow, children }: { id?: string; title: string; eyebrow: string; children: React.ReactNode }) {

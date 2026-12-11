@@ -142,3 +142,6 @@ export function getCategoryLabel(alertId: string): string {
 
 // 회원 탈퇴 확인 문구. 서버가 이 값을 요구하고 화면이 이 값을 안내한다.
 export const ACCOUNT_DELETE_CONFIRMATION = '회원탈퇴';
+
+// 한 쪽에 보이는 글 수. 첫 화면은 서버가 이 수만큼 그려 보내고(page.tsx), 그 뒤는 PostTable 이 읽는다.
+export const POSTS_PER_PAGE = 10;

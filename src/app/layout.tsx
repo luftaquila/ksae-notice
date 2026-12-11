@@ -4,11 +4,23 @@ import Script from 'next/script';
 import SessionProvider from '@/components/SessionProvider';
 import LoginButton from '@/components/LoginButton';
 import SiteFooter from '@/components/SiteFooter';
+import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
+const TITLE = 'KSAE 공지봇';
+const DESCRIPTION = 'KSAE 대학생 자작자동차대회 공지사항 및 규정 알림 봇';
+
 export const metadata: Metadata = {
-  title: 'KSAE 공지봇',
-  description: 'KSAE 대학생 자작자동차대회 공지사항 및 규정 알림 봇',
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    siteName: 'KSAE 공지봇',
+    locale: 'ko_KR',
+    title: TITLE,
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({
